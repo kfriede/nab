@@ -65,6 +65,13 @@ func NewClient(cfg ClientConfig) *Client {
 	mutationTransport.DisableKeepAlives = true
 	mutationTransport.ForceAttemptHTTP2 = false
 	mutationTransport.TLSNextProto = map[string]func(string, *tls.Conn) http.RoundTripper{}
+	// Clone copies the "h2" ALPN offer from DefaultTransport. With the h2 handler
+	// removed above, a server that picks h2 would answer in HTTP/2 frames that the
+	// HTTP/1 transport cannot parse, so every mutation would fail. Offer only http/1.1.
+	if mutationTransport.TLSClientConfig == nil {
+		mutationTransport.TLSClientConfig = &tls.Config{}
+	}
+	mutationTransport.TLSClientConfig.NextProtos = []string{"http/1.1"}
 	return &Client{
 		mutationTransport: mutationTransport,
 		sleep:             time.Sleep,
